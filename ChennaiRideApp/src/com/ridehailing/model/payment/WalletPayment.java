@@ -1,0 +1,3 @@
+package com.ridehailing.model.payment;
+import com.ridehailing.model.common.Money;import com.ridehailing.model.user.Customer;
+public final class WalletPayment implements Payable {private final Customer c;private PaymentStatus s=PaymentStatus.NOT_ATTEMPTED;public WalletPayment(Customer c){this.c=c;}public PaymentStatus pay(Money m){if(s!=PaymentStatus.NOT_ATTEMPTED)throw new IllegalStateException("Payment already attempted");try{c.debitWallet(m);s=PaymentStatus.SUCCESS;}catch(IllegalStateException e){s=PaymentStatus.FAILED;}return s;}public PaymentMethod method(){return PaymentMethod.WALLET;}public PaymentStatus status(){return s;}public String resultMessage(){return s==PaymentStatus.SUCCESS?"Wallet debited":"Insufficient wallet balance";}}
