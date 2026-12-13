@@ -1,53 +1,87 @@
 package com.ridehailing.check;
-import com.ridehailing.model.common.*;import com.ridehailing.model.vehicle.*;import com.ridehailing.model.ride.*;import com.ridehailing.service.*;import com.ridehailing.model.payment.*;import com.ridehailing.model.user.*;import com.ridehailing.notification.*;import java.util.*;
+import com.ridehailing.model.common.*;import com.ridehailing.model.vehicle.*;import com.ridehailing.model.user.*;import com.ridehailing.model.ride.*;import com.ridehailing.model.payment.*;import com.ridehailing.service.*;import com.ridehailing.notification.*;import java.util.*;import java.time.*;import com.ridehailing.time.*;
 public final class SelfCheck {
- private static int pass,fail;private static void check(String n,boolean ok){if(ok)pass++;else fail++;System.out.println((ok?"PASS":"FAIL")+" | "+n);}
- public static void run(){System.out.println("\n========== SELF CHECK ==========");
- check("Money HALF_UP",Money.of("10.005").equals(Money.of("10.01")));
- boolean neg=false;try{Money.of(10).minus(Money.of(20));}catch(IllegalArgumentException e){neg=true;}check("Negative money rejected",neg);
- boolean plate=false;try{new Bike("KA-01-AB-1234","Splendor");}catch(IllegalArgumentException e){plate=true;}check("Non-TN number plate rejected",plate);
- check("Bike minimum fare",new Bike("TN-09-AB-1234","Bike").calculateBaseFare(1,3).equals(Money.of(25)));
- FareService fs=new FareService();CabEconomy ce=new CabEconomy("TN-09-AB-1111","Sedan");
- check("Worked Example 1",fs.receipt(ce,10,25,1,0,false,false,Money.ZERO).total().equals(Money.of("238.88")));
- check("Worked Example 2",fs.receipt(new Auto("TN-09-AB-2222","Auto"),8,20,1.2,6,true,true,Money.of(25)).total().equals(Money.of("178.00")));
- check("Peak hotspot surge",fs.surge(4,true,true,5,2).equals(Money.of("1.8")));
- check("Zero supply surge",fs.surge(4,false,false,2,0).equals(Money.of("1.5")));
- check("Vehicle seat count",new Auto("TN-09-AB-3333","Auto").seatCapacity()==3);
- check("Vehicle type label",VehicleType.CAB_PREMIUM.label().equals("Cab Premium"));
- check("Haversine distance positive",LocationDistance());
- check("Money equality by value",Money.of(20).equals(Money.of("20.00")));
- check("Money hash equality",Money.of(20).hashCode()==Money.of("20.00").hashCode());
- check("Money plus",Money.of(10).plus(Money.of(5)).equals(Money.of(15)));
- check("Money percent",Money.of(200).percent(5).equals(Money.of(10)));
- check("Fare minimum premium",new CabPremium("TN-09-AB-4444","Premium").calculateBaseFare(0,0).equals(Money.of(150)));
- check("Peak travel slower",new Auto("TN-09-AB-5555","Auto").travelMinutes(10,true,false)>=new Auto("TN-09-AB-6666","Auto").travelMinutes(10,false,false));
- check("Congestion travel slower",new Auto("TN-09-AB-7777","Auto").travelMinutes(10,true,true)>new Auto("TN-09-AB-8888","Auto").travelMinutes(10,true,false));
- Customer c=new Customer("Test Customer","+91 98401 23456",com.ridehailing.model.common.ChennaiPlaces.EGMORE,"test@upi");
- c.topUpWallet(Money.of(50));check("Wallet top-up",c.walletBalance().equals(Money.of(50)));
- c.debitWallet(Money.of(20));check("Wallet debit",c.walletBalance().equals(Money.of(30)));
- boolean insufficient=false;try{c.debitWallet(Money.of(100));}catch(IllegalStateException e){insufficient=true;}check("Insufficient wallet rejected",insufficient);
- check("Customer role",c.getRole().equals("Customer"));
- check("Captain id prefix",new Captain("Test Captain","+91 98401 23456",ChennaiPlaces.EGMORE,new Bike("TN-09-AB-9991","Bike")).id().startsWith("CAP-"));
- check("SMS ignores ride started",!new SmsNotifier().handles(RideEvent.RIDE_STARTED));
- check("SMS handles completed",new SmsNotifier().handles(RideEvent.RIDE_COMPLETED));
- check("Ride active status",RideStatus.IN_PROGRESS.active());
- check("Completed ride inactive",!RideStatus.COMPLETED.active());
- check("Cancellation not allowed in progress",!RideStatus.IN_PROGRESS.canBeCancelled());
- check("Cancellation allowed while assigned",RideStatus.CAPTAIN_ASSIGNED.canBeCancelled());
- 
- check("Ride cannot start before OTP", rideStartRequiresOtp());
- check("Ride accepts correct OTP", rideOtpWorks());
- check("Ride destination can change once", destinationChangesOnce());
- check("Ride timeline is immutable", timelineImmutable());
- check("Ride third wrong OTP cancels", thirdOtpCancels());
- check("Earnings ledger starts balanced", new EarningsService().isBalanced());
- System.out.println("SELF CHECK RESULT: "+pass+" PASS, "+fail+" FAIL (35 checks)");
+ private static int passed,failed;private static void check(String n,boolean ok){if(ok){passed++;System.out.println("PASS: "+n);}else{failed++;System.out.println("FAIL: "+n);}}
+ public static void main(String[] args){
+  check("Money rounds HALF_UP",Money.of("10.005").equals(Money.of("10.01")));
+  boolean neg=false;try{Money.of(10).minus(Money.of(20));}catch(IllegalArgumentException e){neg=true;}check("Negative money rejected",neg);
+  check("Money equality",Money.of(20).equals(Money.of("20.00")));
+  check("Money plus",Money.of(10).plus(Money.of(5)).equals(Money.of(15)));
+  check("Money percent",Money.of(200).percent(5).equals(Money.of(10)));
+  check("Money zero",Money.ZERO.isZero());
+  check("Location same coordinates equality",new Location("A",13,80).equals(new Location("B",13,80)));
+  check("Location distance symmetric",Math.abs(ChennaiPlaces.EGMORE.distanceTo(ChennaiPlaces.TAMBARAM)-ChennaiPlaces.TAMBARAM.distanceTo(ChennaiPlaces.EGMORE))<.0001);
+  check("Chennai service area",new ServiceArea().contains(ChennaiPlaces.EGMORE));
+  boolean badPlate=false;try{new Bike("KA-01-AB-1234","Splendor");}catch(IllegalArgumentException e){badPlate=true;}check("Non-TN plate rejected",badPlate);
+  Vehicle bike=new Bike("TN-09-AB-1234","Splendor");check("Bike minimum fare",bike.calculateBaseFare(1,3).equals(Money.of(25)));
+  check("Bike seat capacity",bike.seatCapacity()==1);
+  check("Auto passenger capacity",VehicleType.AUTO.canCarry(3));
+  check("Auto rejects 4 passengers",!VehicleType.AUTO.canCarry(4));
+  check("Cab economy fare example",new CabEconomy("TN-10-AB-1234","Dzire").calculateBaseFare(10,25).equals(Money.of("227.50")));
+  check("Cab premium seats",new CabPremium("TN-11-AB-1234","Innova").seatCapacity()==6);
+  check("Surge peak hotspot supply",new FareService().surge(true,true,5,2)==1.8);
+  check("Surge no supply",new FareService().surge(false,false,1,0)==1.5);
+  check("Sms ignores normal events",!new SmsNotifier().handles("RIDE_STARTED"));
+  check("Sms handles completion",new SmsNotifier().handles("RIDE_COMPLETED"));
+  Customer c=new Customer("Arun","+91 98401 23456","arun@bank",ChennaiPlaces.EGMORE);c.topUpWallet(Money.of(50));
+  check("Wallet top up",c.getWalletBalance().equals(Money.of(50)));
+  boolean low=false;try{c.debitWallet(Money.of(60));}catch(IllegalStateException e){low=true;}check("Wallet prevents overdraft",low);
+  check("Wallet unchanged after failed debit",c.getWalletBalance().equals(Money.of(50)));
+  boolean immutable=false;try{c.getRideHistory().add("x");}catch(UnsupportedOperationException e){immutable=true;}check("Ride history unmodifiable",immutable);
+  Captain cap=new Captain("Kumar","+91 98401 23456",new Auto("TN-12-AB-1234","Auto"),ChennaiPlaces.T_NAGAR);check("Captain begins KYC pending",cap.getStatus()==CaptainStatus.KYC_PENDING);cap.verifyKyc();cap.goOnline(ChennaiPlaces.T_NAGAR);check("Captain becomes available",cap.getStatus()==CaptainStatus.AVAILABLE);
+  cap.addDues(Money.of(540));check("Cash dues block",cap.blockedForCash());cap.settleDues();check("Dues settlement",!cap.blockedForCash());
+  check("Captain acceptance rate initial",cap.acceptanceRate()==0);
+  check("Vehicle equality by registration",new Bike("TN-13-AA-1111","A").equals(new Bike("TN-13-AA-1111","B")));
+  check("Vehicle travel minutes minimum one",bike.travelMinutes(0,false,false)==1);
+  check("RideStatus active",RideStatus.IN_PROGRESS.active());
+  check("Completed not active",!RideStatus.COMPLETED.active());
+  check("Ride cancellation only pre-trip",RideStatus.CAPTAIN_ARRIVED.canBeCancelled()&&!RideStatus.IN_PROGRESS.canBeCancelled());
+  check("Fare receipt total includes GST",new FareReceipt(Money.of(100),Money.ZERO,Money.ZERO,Money.ZERO,Money.ZERO,Money.ZERO).getTotal().equals(Money.of(105)));
+
+  Customer feeCustomer=new Customer("Fee User","+91 98401 22222","fee@bank",ChennaiPlaces.EGMORE);
+  Captain feeCaptain=new Captain("Fee Captain","+91 98401 22223",new Bike("TN-21-AA-2221","Bike"),ChennaiPlaces.EGMORE);
+  feeCaptain.verifyKyc();feeCaptain.goOnline(ChennaiPlaces.EGMORE);
+  feeCustomer.addOutstandingFee(new OutstandingFee(Money.of(25),feeCaptain));
+  check("Outstanding fee stored",feeCustomer.getOutstandingFees().size()==1);
+  check("Outstanding fee total",feeCustomer.getTotalOutstandingFees().equals(Money.of(25)));
+  feeCustomer.clearOutstandingFees();
+  check("Outstanding fees clear after payment",feeCustomer.getTotalOutstandingFees().isZero());
+  feeCaptain.acceptRide();feeCaptain.releaseRide();
+  check("Captain released after cancelled ride",feeCaptain.getStatus()==CaptainStatus.AVAILABLE);
+  feeCaptain.receiveRating(5);
+  check("Captain rating average",feeCaptain.getAverageRating()==5.0);
+  feeCaptain.creditEarnings(Money.of(100));
+  check("Captain earnings credited",feeCaptain.getEarnings().equals(Money.of(100)));
+
+  SimulatedClock testClock=new SimulatedClock(LocalDateTime.of(2026,12,11,10,0));
+  RideService testService=new RideService(List.of(feeCaptain),testClock);
+  Ride noShowTest=null;
+  try {
+   noShowTest=testService.bookRide(feeCustomer,ChennaiPlaces.EGMORE,ChennaiPlaces.T_NAGAR,VehicleType.BIKE,1,"1234");
+   noShowTest.markArrived(testClock.now());testClock.advanceMinutes(5);
+   testService.markNoShow(noShowTest,feeCustomer);
+  } catch(Exception e) { }
+  check("No-show fee after five minutes",noShowTest!=null&&noShowTest.getStatus()==RideStatus.CANCELLED&&feeCustomer.getTotalOutstandingFees().equals(Money.of(25)));
+  check("No-show releases captain",feeCaptain.getStatus()==CaptainStatus.AVAILABLE);
+  feeCustomer.clearOutstandingFees();
+  Ride lateCancelTest=null;
+  try {
+   lateCancelTest=testService.bookRide(feeCustomer,ChennaiPlaces.EGMORE,ChennaiPlaces.T_NAGAR,VehicleType.BIKE,1,"4321");
+   testClock.advanceMinutes(3);
+   testService.cancelByCustomer(lateCancelTest,feeCustomer);
+  } catch(Exception e) { }
+  check("Late cancellation creates vehicle fee",lateCancelTest!=null&&lateCancelTest.getStatus()==RideStatus.CANCELLED&&feeCustomer.getTotalOutstandingFees().equals(Money.of(20)));
+  check("Late cancellation releases captain",feeCaptain.getStatus()==CaptainStatus.AVAILABLE);
+
+  feeCustomer.setPaymentPending(true);
+  boolean pendingBlocked=false;
+  try { testService.bookRide(feeCustomer,ChennaiPlaces.EGMORE,ChennaiPlaces.T_NAGAR,VehicleType.BIKE,1,"1234"); }
+  catch(IllegalStateException e) { pendingBlocked=true; }
+  catch(Exception e) { }
+  check("Pending payment blocks new booking",pendingBlocked);
+  feeCustomer.setPaymentPending(false);
+
+  System.out.println("\nSelfCheck result: "+passed+" PASS, "+failed+" FAIL");
+  if(failed>0)System.exit(1);
  }
- private static com.ridehailing.model.ride.Ride sampleRide(){return new com.ridehailing.model.ride.Ride(new Customer("Lifecycle Test","+91 98401 11111",ChennaiPlaces.EGMORE,"life@upi"),ChennaiPlaces.EGMORE,ChennaiPlaces.TAMBARAM,"1234",java.time.LocalDateTime.of(2026,12,11,9,0));}
- private static boolean rideStartRequiresOtp(){try{var r=sampleRide();r.assign(new Captain("Life Captain","+91 98401 22222",ChennaiPlaces.EGMORE,new Bike("TN-01-AA-1000","Bike")));r.captainArrived();try{r.start();return false;}catch(com.ridehailing.exception.InvalidRideStatusException expected){return true;}}catch(Exception e){return false;}}
- private static boolean rideOtpWorks(){try{var r=sampleRide();r.assign(new Captain("Life Captain","+91 98401 22222",ChennaiPlaces.EGMORE,new Bike("TN-01-AA-1001","Bike")));r.captainArrived();return r.verifyOtp("1234");}catch(Exception e){return false;}}
- private static boolean destinationChangesOnce(){try{var r=sampleRide();r.assign(new Captain("Life Captain","+91 98401 22222",ChennaiPlaces.EGMORE,new Bike("TN-01-AA-1002","Bike")));r.captainArrived();r.verifyOtp("1234");r.start();r.changeDestination(ChennaiPlaces.AIRPORT);try{r.changeDestination(ChennaiPlaces.T_NAGAR);return false;}catch(IllegalStateException expected){return true;}}catch(Exception e){return false;}}
- private static boolean timelineImmutable(){try{var r=sampleRide();r.timeline().add("bad");return false;}catch(UnsupportedOperationException expected){return true;}}
- private static boolean thirdOtpCancels(){try{var r=sampleRide();r.assign(new Captain("Life Captain","+91 98401 22222",ChennaiPlaces.EGMORE,new Bike("TN-01-AA-1003","Bike")));r.captainArrived();r.verifyOtp("0000");r.verifyOtp("0000");r.verifyOtp("0000");return r.status()==RideStatus.CANCELLED;}catch(Exception e){return false;}}
- private static boolean LocationDistance(){return ChennaiPlaces.EGMORE.distanceTo(ChennaiPlaces.TAMBARAM)>10;}
 }

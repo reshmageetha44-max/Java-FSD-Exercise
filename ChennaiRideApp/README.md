@@ -1,53 +1,71 @@
-# Chennai Ride App — Core Java 17
+# Chennai Ride App — Core Java OOP Assignment
 
-A console-based Chennai ride-hailing domain project. It uses only the JDK and is designed for VS Code on Windows/Linux.
+A console-based ride-hailing simulation for Chennai, implemented using Core Java 17. The project is self-contained, uses in-memory data, and has no database, server, Maven dependency, or external library.
 
 ## Run
 
-- Install JDK 17 or later.
-- Windows: open this folder in VS Code and run `build.bat`.
-- Linux/macOS: run `chmod +x build.sh && ./build.sh`.
-- Both scripts compile with `javac --release 17`, execute the console application and write `output.txt`.
+### Windows
+```powershell
+.uild.bat
+```
 
-## Package map
+### macOS / Linux
+```bash
+sh build.sh
+```
 
-- `app`: deterministic console demonstration and seeded Chennai sample data.
-- `model/common`: immutable `Money` (BigDecimal), `Location` (Haversine distance), Chennai place constants.
-- `model/user`: abstract `User`, `Customer` wallet/outstanding fees/coupons, `Captain` KYC/availability/vehicle/dues.
-- `model/vehicle`: abstract `Vehicle`, Bike/Auto/Cab hierarchy and vehicle-specific fare rates.
-- `model/ride`: `Ride` aggregate with guarded lifecycle transitions, OTP, one-time destination change, end-early, immutable timeline, fare receipt and enums.
-- `model/payment`: `Payable` interface and Cash/UPI/Wallet implementations.
-- `notification`: `Notifier` abstraction and Push/SMS implementations.
-- `service`: fare, matching, payment, ride orchestration, earnings ledger and ratings.
-- `exception`: checked `RideHailingException` hierarchy for ride/business errors.
-- `time`: deterministic `SimulatedClock`.
-- `check`: lightweight automated self-check runner.
+Both scripts compile every Java source with `javac --release 17`, run `SelfCheck`, and start the simulated-day demonstration. A non-zero self-check result stops the build.
 
-## OOP concepts demonstrated
+## Package layout
 
-| Concept | Example |
+| Package | Responsibility |
 |---|---|
-| Encapsulation | private state in `Ride`, `Customer`, `Captain`; no public ride status setter |
-| Abstraction | abstract `User` and `Vehicle`; `Payable` and `Notifier` interfaces |
-| Inheritance | `User -> Customer/Captain`; `Vehicle -> Bike/Auto/Cab -> CabEconomy/CabPremium` |
-| Runtime polymorphism | vehicle fare/rate overrides; `Payable.pay()` dispatch |
-| Overloading | constructors and `Money.of(...)` overloads |
-| Composition | `Captain` owns a final `Vehicle` reference |
-| Aggregation | `Ride` refers to `Customer` and assigned `Captain` |
-| Immutability/value equality | `Money`, `Location`, `FareReceipt`; unmodifiable ride timeline |
-| Enums | vehicle type, ride status, payment method/status, ride event and cancellation reason |
-| Static/final | ID counters, platform percentage constants, final value/model classes and fare method |
-| Checked exceptions | `RideHailingException` subclasses for invalid transitions/booking failures |
+| `model/common` | Immutable money and location values, Chennai places, service-area validation |
+| `model/user` | Users, customers, captains, captain status and outstanding customer fees |
+| `model/vehicle` | Vehicle hierarchy and vehicle-specific fare/capacity/speed rules |
+| `model/ride` | Ride lifecycle, OTP, timestamps, destination changes and fare receipts |
+| `model/payment` | Wallet, UPI and cash payment strategies |
+| `service` | Fare calculation, matching, ride orchestration, payment, ratings and earnings ledger |
+| `exception` | Checked ride-hailing business exceptions |
+| `notification` | Push and SMS notification abstractions |
+| `time` | Deterministic simulated clock |
+| `check` | Automated self-checks |
+| `app` | Twelve-part simulated-day demonstration |
 
-## Implemented behavior
+## Implemented assignment coverage
 
-- Java 17/JDK-only build; BigDecimal-backed rupee values; TN registration validation; Chennai distance and vehicle fare calculations.
-- Vehicle matching considers KYC/online/busy state, vehicle type, 7.5 km radius, trip preference and cash dues threshold.
-- `Ride` enforces REQUESTED → CAPTAIN_ASSIGNED → CAPTAIN_ARRIVED → IN_PROGRESS → COMPLETED; OTP must verify before starting; third wrong OTP cancels; destination can change once; early end is supported; timeline is read-only.
-- Fare calculation includes waiting, surge, night charge, coupon, previous fees and GST. Payment strategies are polymorphic. UPI outage and wallet failure are represented as failed attempts.
-- Daily earnings ledger records captain net, platform commission, GST and cash/digital collections and exposes `isBalanced()`.
-- SelfCheck exercises core value objects, fares, vehicle behavior, payment/wallet behavior, notifications and ride lifecycle.
+The demo starts at 08:30 with four customers and eight captains (two per vehicle type). The roster includes a KYC-pending captain, a short-trip-only captain, and captains with cash dues.
 
-## Assignment coverage note
+1. Fare estimates for Bike, Auto, Cab Economy and Cab Premium, including surge and ETA.
+2. Cab Economy happy path with wallet payment, fare receipt and ride timeline.
+3. Preferred-trip matching, short-trip captain exclusion, captain cancellation and rematching.
+4. Customer late cancellation after the two-minute grace period.
+5. Customer no-show after the captain's five-minute wait.
+6. Two incorrect OTP attempts followed by a correct OTP; a separate ride is auto-cancelled after three incorrect attempts.
+7. Destination change during an active ride and completion at the revised destination.
+8. UPI outage, `PAYMENT_PENDING`, blocking a new booking, and successful cash retry.
+9. Cash-collected commission added to captain dues; captains over ₹500 dues are excluded from subsequent cash matching.
+10. 23:30 night ride with the `FIRSTRIDE` coupon.
+11. Ratings for completed rides, leaderboard and low-rating flagging.
+12. Per-captain earnings/dues, platform commission, cancellation/no-show fee credits and ledger reconciliation.
 
-This is an upgraded working foundation, not a claim that every rubric item is fully implemented. The handout's full 12-scenario simulated day still needs complete end-to-end orchestration for every branch (especially deferred fee settlement to the original captain, complete cash dues accounting/settlement, retryable PAYMENT_PENDING ride payment, and all scenario-specific output). Worked examples and self-checks should be compared against the handout before submission. Review the code and adapt it to your instructor's expectations; do not submit features as complete unless you have verified them.
+## Business rules
+
+- Customer cancellation is free before assignment and through the two-minute assignment grace period.
+- After the grace period, or after captain arrival, the vehicle's late-cancellation fee is stored against the customer.
+- No-show is permitted only after five minutes from captain arrival.
+- Cancellation/no-show fees are not immediately charged. They are included in the customer's next successful payment and credited to the original captain.
+- Three wrong OTP attempts cancel the ride without a cancellation fee.
+- A customer with a pending payment cannot book another ride until payment succeeds.
+- Cash payments accrue a 20% captain commission as dues. A captain with dues strictly greater than ₹500 is excluded from cash matching.
+- Trip earnings are split 80% to the captain and 20% to the platform. GST is calculated in the fare receipt and kept separate from the ex-GST earnings ledger.
+
+## OOP concepts
+
+The code demonstrates encapsulation, abstraction, interfaces, hierarchical and multilevel inheritance, runtime polymorphism, composition, aggregation, immutable value objects, enums, static identifiers, checked custom exceptions, and overridden object methods.
+
+## Verification
+
+The current `SelfCheck` suite contains 46 assertions covering core values, vehicles, matching, wallets, ride lifecycle, outstanding fees, cancellation/no-show handling, captain release, ratings, earnings and pending-payment booking restrictions.
+
+The simulated-day run also prints the final reconciliation status. The project should be treated as verified only when `SelfCheck` reports zero failures and the final line says `Books balanced: YES`.

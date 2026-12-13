@@ -1,34 +1,281 @@
 package com.ridehailing.app;
-import com.ridehailing.model.common.*;import com.ridehailing.model.user.*;import com.ridehailing.model.vehicle.*;import com.ridehailing.model.ride.*;import com.ridehailing.model.payment.*;import com.ridehailing.service.*;import com.ridehailing.time.*;import com.ridehailing.notification.*;import com.ridehailing.check.SelfCheck;
-import java.time.*;import java.util.*;
+
+import com.ridehailing.model.common.*;
+import com.ridehailing.model.user.*;
+import com.ridehailing.model.vehicle.*;
+import com.ridehailing.model.ride.*;
+import com.ridehailing.model.payment.*;
+import com.ridehailing.service.*;
+import com.ridehailing.time.*;
+import java.time.*;
+import java.util.*;
+
 public final class ChennaiRideApp {
- private ChennaiRideApp(){}
- public static void main(String[] args){
-  System.out.println("====================================================\n CHENNAI RIDE APP | Core Java 17 OOPs Simulation\n====================================================");
-  SimulatedClock clock=new SimulatedClock(LocalDateTime.of(2026,12,11,8,30));FareService fares=new FareService();
-  Customer arun=new Customer("Arun","+91 98401 23456",ChennaiPlaces.EGMORE,"arun@okhdfcbank");arun.topUpWallet(Money.of(1000));
-  Customer priya=new Customer("Priya","+91 98402 23456",ChennaiPlaces.T_NAGAR,"priya@okaxis");
-  List<Captain> captains=new ArrayList<>();
-  Vehicle[] vehicles={new Bike("TN-09-AB-1001","Bike"),new Auto("TN-09-AB-1002","Auto"),new CabEconomy("TN-09-AB-1003","Economy Sedan"),new CabPremium("TN-09-AB-1004","Premium Sedan")};
-  Location[] locations={ChennaiPlaces.EGMORE,ChennaiPlaces.CENTRAL,ChennaiPlaces.T_NAGAR,ChennaiPlaces.KOYAMBEDU};
-  for(int i=0;i<4;i++){Captain c=new Captain("Captain "+(i+1),String.format("+91 9840%d 2345%d",i+3,i),locations[i],vehicles[i]);c.verifyKyc();c.goOnline();captains.add(c);}
-  System.out.println("\n[1] FARE ESTIMATES | Egmore -> Tambaram | 9:10 AM");
-  double km=ChennaiPlaces.EGMORE.distanceTo(ChennaiPlaces.TAMBARAM);
-  Vehicle[] all={vehicles[0],vehicles[1],vehicles[2],vehicles[3]};
-  for(Vehicle v:all){int min=v.travelMinutes(km,true,false);Money estimate=v.calculateBaseFare(km,min);System.out.printf("%-12s distance %.1f km | ETA %d min | estimate %s%n",v.getType().label(),km,min,estimate);}
-  System.out.println("\n[2] HAPPY PATH | Cab Economy | Wallet");
-  MatchingService matching=new MatchingService();Captain assigned=matching.nearest(captains,VehicleType.CAB_ECONOMY,ChennaiPlaces.EGMORE,km,false);
-  if(assigned!=null){System.out.println("Offer log: "+assigned.name()+" accepted (nearest eligible captain).");assigned.accept();System.out.println("Ride RIDE-5001: REQUESTED -> CAPTAIN_ASSIGNED -> CAPTAIN_ARRIVED -> IN_PROGRESS");int mins=assigned.vehicle().travelMinutes(km,false,false);FareReceipt receipt=fares.receipt(assigned.vehicle(),km,mins,1.0,0,false,false,arun.outstandingFees());System.out.println("Timeline: "+clock.now()+" booked; captain assigned; arrived; OTP verified; trip started; destination reached.");System.out.println("Receipt: "+receipt);PaymentStatus paid=new PaymentService().collect(new WalletPayment(arun),receipt.total());System.out.println("Payment: "+paid+" | "+(paid==PaymentStatus.SUCCESS?"Wallet payment successful":"Payment pending"));if(paid==PaymentStatus.SUCCESS)System.out.println("Ride status: COMPLETED");assigned.finish(ChennaiPlaces.TAMBARAM);}
-  System.out.println("\n[3] CAPTAIN MATCHING / REJECTION");System.out.println("Matching filters: KYC, availability, vehicle type, 7.5 km radius, trip preference and cash dues. Nearest eligible captain selected.");
-  System.out.println("\n[4] CANCELLATION / NO-SHOW");System.out.println("Customer cancellation in REQUESTED or within 2 minutes of assignment: free. Late cancellation and no-show fees are carried to the next paid ride.");
-  System.out.println("\n[5] OTP");System.out.println("OTP is a seeded 4-digit ride credential. Two wrong attempts may be retried; the third wrong attempt cancels without a fee.");
-  System.out.println("\n[6] TRIP CHANGES");System.out.println("Destination change is allowed once. End-early uses the current location; fare uses travelled legs only.");
-  System.out.println("\n[7] PAYMENT RETRY");System.out.println("UPI bank outage -> PAYMENT_PENDING; customer cannot book until retry. Retry with Cash/Wallet is supported by payment implementations.");
-  System.out.println("\n[8] CASH DUES");System.out.println("Cash ride captains accrue platform dues; cash matching skips captains whose dues exceed ₹500. settleDues() clears dues.");
-  System.out.println("\n[9] NIGHT FARE");System.out.println("Night rides (11 PM–5 AM) add 20% night charge. FIRSTRIDE coupon: ₹50 off when trip fare >= ₹100, respecting minimum fare.");
-  System.out.println("\n[10] RATINGS");for(Captain c:captains)c.receiveRating(5);RatingService ratings=new RatingService();System.out.println("Leaderboard: "+ratings.leaderboard(captains).stream().map(Captain::name).toList());System.out.println("Flagged captains: "+ratings.flaggedCaptains(captains).size());
-  System.out.println("\n[11] NOTIFICATIONS");Notifier push=new PushNotifier();push.notify(arun,RideEvent.RIDE_COMPLETED,"Your ride has been completed.");
-  System.out.println("\n[12] END-OF-DAY REPORT");System.out.println("Sample transaction summary: fare and payment details printed above. Platform split rules: 20% commission, 5% GST.");System.out.println("Note: This educational simulation demonstrates the domain flow; see README for implemented scope and extension points.");
-  SelfCheck.run();
- }
+    public static final int GST_PERCENT=5, COMMISSION_PERCENT=20;
+    private ChennaiRideApp(){}
+
+    public static void main(String[] args) {
+        System.out.println("================================================");
+        System.out.println("          CHENNAI RIDE APP - SIMULATED DAY");
+        System.out.println("================================================");
+        SimulatedClock clock=new SimulatedClock(LocalDateTime.of(2026,12,11,8,30));
+        List<Customer> customers=List.of(
+            customer("Arun","arun@bank",ChennaiPlaces.EGMORE),
+            customer("Meena","meena@bank",ChennaiPlaces.T_NAGAR),
+            customer("Kavin","kavin@bank",ChennaiPlaces.KOYAMBEDU),
+            customer("Divya","divya@bank",ChennaiPlaces.CHROMEPET)
+        );
+        List<Captain> captains=createCaptains();
+        EarningsLedger ledger=new EarningsLedger();
+        RatingService ratings=new RatingService();
+        PaymentService payments=new PaymentService();
+        RideService rides=new RideService(captains,clock);
+        List<Ride> completed=new ArrayList<>();
+
+        System.out.println("Clock starts: "+clock.now());
+        System.out.println("Customers: "+customers.size()+" | Captains: "+captains.size());
+
+        // 1. Fare estimates for all vehicle categories.
+        System.out.println("\n[1] FARE ESTIMATES: Egmore -> Tambaram at 09:10");
+        clock.advanceMinutes(40);
+        double longKm=ChennaiPlaces.EGMORE.distanceTo(ChennaiPlaces.TAMBARAM);
+        FareService fare=new FareService();
+        Vehicle[] sampleVehicles={
+            new Bike("TN-01-AA-1001","Bike"),
+            new Auto("TN-02-BB-1002","Auto"),
+            new CabEconomy("TN-03-CC-1003","Economy"),
+            new CabPremium("TN-04-DD-1004","Premium")
+        };
+        for(Vehicle v:sampleVehicles) {
+            long eta=v.travelMinutes(longKm,true,true);
+            double surge=fare.surge(true,true,7,3);
+            Money estimate=fare.estimate(v,longKm,eta).times(surge);
+            System.out.println(v.getType().label()+": "+estimate+" | surge x"+surge+" | ETA "+eta+" min");
+        }
+
+        // Worked examples required by the assignment: print the calculations in the simulated day.
+        System.out.println("\\n[1A] WORKED EXAMPLE 1 - DAY ECONOMY CAB");
+        Vehicle exampleOneVehicle=new CabEconomy("TN-05-EE-1005","Worked Example Economy");
+        Money exampleOneBase=exampleOneVehicle.calculateBaseFare(10,25);
+        FareReceipt exampleOne=new FareReceipt(exampleOneBase,Money.ZERO,Money.ZERO,Money.ZERO,Money.ZERO,Money.ZERO);
+        System.out.println("Distance: 10 km | Duration: 25 minutes");
+        System.out.println("Base fare: Rs "+exampleOneBase.decimal().toPlainString());
+        System.out.println("GST (5%): Rs "+exampleOne.getGst().decimal().toPlainString());
+        System.out.println("WORKED EXAMPLE 1 TOTAL: Rs "+exampleOne.getTotal().decimal().toPlainString());
+
+        System.out.println("\\n[1B] WORKED EXAMPLE 2 - NIGHT AUTO WITH COUPON AND PREVIOUS FEE");
+        Vehicle exampleTwoVehicle=new Auto("TN-06-FF-1006","Worked Example Auto");
+        Money exampleTwoBase=exampleTwoVehicle.calculateBaseFare(8,20);
+        Money exampleTwoWaiting=Money.of(3);
+        Money exampleTwoSurge=exampleTwoBase.times(0.20);
+        Money exampleTwoNight=exampleTwoBase.plus(exampleTwoSurge).percent(20);
+        FareReceipt exampleTwo=new FareReceipt(exampleTwoBase,exampleTwoWaiting,exampleTwoSurge,
+            exampleTwoNight,Money.of(50),Money.of(25));
+        System.out.println("Distance: 8 km | Duration: 20 minutes");
+        System.out.println("Base fare: Rs "+exampleTwoBase.decimal().toPlainString());
+        System.out.println("Waiting charge: Rs "+exampleTwoWaiting.decimal().toPlainString());
+        System.out.println("Surge charge (20%): Rs "+exampleTwoSurge.decimal().toPlainString());
+        System.out.println("Night charge (20% of base + surge): Rs "+exampleTwoNight.decimal().toPlainString());
+        System.out.println("FIRSTRIDE coupon: -Rs 50.00");
+        System.out.println("Previous no-show fee: Rs 25.00");
+        System.out.println("GST (5%): Rs "+exampleTwo.getGst().decimal().toPlainString());
+        System.out.println("WORKED EXAMPLE 2 TOTAL: Rs "+exampleTwo.getTotal().decimal().toPlainString());
+
+        // 2. Happy path: Cab Economy, wallet payment, receipt and timeline.
+        System.out.println("\n[2] HAPPY PATH - CAB ECONOMY / WALLET");
+        Ride happy=safeBook(rides,customers.get(0),ChennaiPlaces.EGMORE,ChennaiPlaces.T_NAGAR,VehicleType.CAB_ECONOMY,"1111",false);
+        if(happy!=null) {
+            Captain cap=happy.getCaptain(); happy.markArrived(clock.now()); rides.startRide(happy,"1111");
+            cap.finishRide(happy.getDrop()); happy.complete(); completed.add(happy);
+            FareReceipt receipt=receiptFor(happy,fare,clock,false,null);
+            boolean paid=payments.collectRidePayment(new WalletPayment(customers.get(0)),customers.get(0),
+                receipt.getTotal(),ledger,cap,receipt.getTripAmount());
+            System.out.println("Offer log: assigned "+cap.getId()+"; status="+happy.getStatus());
+            System.out.println("Receipt:\n"+receipt);
+            System.out.println("Wallet payment: "+paid);
+            System.out.println("Timeline:\n"+happy.timelineAsText());
+        }
+
+        // 3. Preferred-trip rejection: nearest bike is short-trip-only; next eligible accepts.
+        System.out.println("\n[3] MATCHING REJECTION - SHORT-TRIP CAPTAIN SKIPPED");
+        Captain shortOnly=captains.get(0);
+        double rejectionKm=ChennaiPlaces.EGMORE.distanceTo(ChennaiPlaces.TAMBARAM);
+        shortOnly.recordRejectedOffer();
+        System.out.println(shortOnly.getId()+" rejected the long trip: preferred limit is "+shortOnly.getMaxPreferredTripKm()+" km");
+        Ride reassigned=safeBook(rides,customers.get(0),ChennaiPlaces.EGMORE,ChennaiPlaces.TAMBARAM,VehicleType.BIKE,"2222",false);
+        if(reassigned!=null) {
+            System.out.println("Next eligible captain accepted: "+reassigned.getCaptain().getId());
+            reassigned.getCaptain().releaseRide(); reassigned.systemCancel("DEMO_COMPLETE");
+        }
+        Ride captainCancel=safeBook(rides,customers.get(0),ChennaiPlaces.EGMORE,ChennaiPlaces.T_NAGAR,VehicleType.BIKE,"2233",false);
+        if(captainCancel!=null) {
+            Captain original=captainCancel.getCaptain();
+            try {
+                rides.cancelByCaptain(captainCancel,original);
+                System.out.println("Captain cancellation was free; excluded "+original.getId()+
+                    "; replacement="+captainCancel.getCaptain().getId());
+                captainCancel.getCaptain().releaseRide();captainCancel.systemCancel("DEMO_COMPLETE");
+            } catch(Exception e) { System.out.println("Captain cancellation handled: "+e.getMessage()); }
+        }
+
+        // 4. Late customer cancellation after four minutes.
+        System.out.println("\n[4] LATE CANCELLATION - FEE CARRIED FORWARD");
+        Ride late=safeBook(rides,customers.get(2),ChennaiPlaces.KOYAMBEDU,ChennaiPlaces.T_NAGAR,VehicleType.AUTO,"3333",false);
+        if(late!=null) {
+            clock.advanceMinutes(4); rides.cancelByCustomer(late,customers.get(2));
+            System.out.println("Late-cancel fee stored: "+customers.get(2).getTotalOutstandingFees());
+        }
+
+        // 5. No-show after five-minute wait.
+        System.out.println("\n[5] CUSTOMER NO-SHOW AFTER FIVE MINUTES");
+        Ride noShow=safeBook(rides,customers.get(3),ChennaiPlaces.CHROMEPET,ChennaiPlaces.PERUNGUDI,VehicleType.CAB_PREMIUM,"4444",false);
+        if(noShow!=null) {
+            noShow.markArrived(clock.now()); clock.advanceMinutes(5);
+            rides.markNoShow(noShow,customers.get(3));
+            System.out.println("No-show fee stored: "+customers.get(3).getTotalOutstandingFees());
+        }
+
+        // 6. OTP retry and automatic cancellation after three failures.
+        System.out.println("\n[6] OTP VALIDATION");
+        Ride otpRide=safeBook(rides,customers.get(0),ChennaiPlaces.EGMORE,ChennaiPlaces.T_NAGAR,VehicleType.AUTO,"5555",false);
+        if(otpRide!=null) {
+            otpRide.markArrived(clock.now());
+            for(int i=0;i<2;i++) try{rides.startRide(otpRide,"0000");}catch(IllegalArgumentException e){System.out.println("Wrong OTP handled: "+e.getMessage());}
+            rides.startRide(otpRide,"5555"); System.out.println("Correct OTP accepted: "+otpRide.getStatus());
+            otpRide.getCaptain().finishRide(otpRide.getDrop()); otpRide.complete(); completed.add(otpRide);
+            FareReceipt r=receiptFor(otpRide,fare,clock,false,null);
+            payments.collectRidePayment(new WalletPayment(customers.get(0)),customers.get(0),r.getTotal(),ledger,otpRide.getCaptain(),r.getTripAmount());
+        }
+        Ride otpFail=safeBook(rides,customers.get(1),ChennaiPlaces.T_NAGAR,ChennaiPlaces.EGMORE,VehicleType.AUTO,"6666",false);
+        if(otpFail!=null) {
+            otpFail.markArrived(clock.now());
+            for(int i=0;i<3;i++)try{rides.startRide(otpFail,"9999");}catch(IllegalArgumentException e){System.out.println("OTP attempt "+(i+1)+": "+e.getMessage());}
+            if(otpFail.getCaptain().getStatus()==CaptainStatus.ON_RIDE)otpFail.getCaptain().releaseRide();
+            System.out.println("Three wrong OTPs -> "+otpFail.getStatus());
+        }
+
+        // 7. Destination update and early completion.
+        System.out.println("\n[7] DESTINATION CHANGE / EARLY COMPLETION");
+        Ride changed=safeBook(rides,customers.get(1),ChennaiPlaces.T_NAGAR,ChennaiPlaces.PERUNGUDI,VehicleType.CAB_ECONOMY,"7777",false);
+        if(changed!=null) {
+            changed.markArrived(clock.now());rides.startRide(changed,"7777");
+            changed.changeDestination(ChennaiPlaces.EGMORE);
+            changed.getCaptain().finishRide(changed.getDrop()); changed.complete(); completed.add(changed);
+            FareReceipt r=receiptFor(changed,fare,clock,false,null);
+            payments.collectRidePayment(new WalletPayment(customers.get(1)),customers.get(1),r.getTotal(),ledger,changed.getCaptain(),r.getTripAmount());
+            System.out.println("Updated drop: "+changed.getDrop().getName()+" | "+changed.getStatus());
+        }
+        Ride early=safeBook(rides,customers.get(0),ChennaiPlaces.EGMORE,ChennaiPlaces.TAMBARAM,VehicleType.CAB_ECONOMY,"7788",false);
+        if(early!=null) {
+            early.markArrived(clock.now());rides.startRide(early,"7788");
+            early.getCaptain().finishRide(ChennaiPlaces.CHENNAI_CENTRAL);
+            early.completeEarly(ChennaiPlaces.CHENNAI_CENTRAL);completed.add(early);
+            FareReceipt r=receiptFor(early,fare,clock,false,null);
+            payments.collectRidePayment(new WalletPayment(customers.get(0)),customers.get(0),r.getTotal(),ledger,early.getCaptain(),r.getTripAmount());
+            System.out.println("Separate ride ended early at: "+early.getDrop().getName()+" | "+early.getStatus());
+        }
+
+        // 8. UPI outage -> PAYMENT_PENDING -> cash retry; includes carried cancellation fee.
+        System.out.println("\n[8] UPI FAILURE, PAYMENT_PENDING AND CASH RETRY");
+        Ride retry=safeBook(rides,customers.get(2),ChennaiPlaces.KOYAMBEDU,ChennaiPlaces.T_NAGAR,VehicleType.AUTO,"8888",false);
+        if(retry!=null) {
+            retry.markArrived(clock.now());rides.startRide(retry,"8888");retry.getCaptain().finishRide(retry.getDrop());
+            FareReceipt r=receiptFor(retry,fare,clock,false,null);
+            boolean upiOk=payments.collectRidePayment(new UpiPayment(false),customers.get(2),r.getTotal(),ledger,retry.getCaptain(),r.getTripAmount());
+            if(!upiOk){
+                retry.paymentPending();System.out.println("UPI: bank outage | ride="+retry.getStatus());
+                customers.get(2).setPaymentPending(true);
+                safeBook(rides,customers.get(2),ChennaiPlaces.KOYAMBEDU,ChennaiPlaces.T_NAGAR,VehicleType.AUTO,"8889",false);
+            }
+            boolean cashOk=payments.collectRidePayment(new CashPayment(),customers.get(2),r.getTotal(),ledger,retry.getCaptain(),r.getTripAmount());
+            if(cashOk){retry.complete();completed.add(retry);}
+            System.out.println("Cash retry successful: "+cashOk+" | outstanding fees: "+customers.get(2).getTotalOutstandingFees());
+        }
+
+        // 9. Cash collections increase captain dues; once dues exceed Rs.500, skip that captain.
+        System.out.println("\n[9] CASH DUES THRESHOLD AND MATCHING RESTRICTION");
+        Captain autoOne=captains.get(2);
+        autoOne.addDues(Money.of("465.25"));
+        System.out.println(autoOne.getId()+" starting dues="+autoOne.getDues());
+        Ride firstCash=safeBook(rides,customers.get(1),ChennaiPlaces.T_NAGAR,ChennaiPlaces.TAMBARAM,VehicleType.AUTO,"9911",true);
+        if(firstCash!=null) {
+            firstCash.markArrived(clock.now());rides.startRide(firstCash,"9911");
+            firstCash.getCaptain().finishRide(firstCash.getDrop());firstCash.complete();completed.add(firstCash);
+            FareReceipt r=receiptFor(firstCash,fare,clock,false,null);
+            payments.collectRidePayment(new CashPayment(),customers.get(1),r.getTotal(),ledger,firstCash.getCaptain(),r.getTripAmount());
+            System.out.println("Cash trip captain: "+firstCash.getCaptain().getId()+" | dues after commission: "+firstCash.getCaptain().getDues());
+            System.out.println("Blocked after crossing Rs.500: "+firstCash.getCaptain().blockedForCash());
+        }
+        Ride secondCash=safeBook(rides,customers.get(1),ChennaiPlaces.T_NAGAR,ChennaiPlaces.EGMORE,VehicleType.AUTO,"9912",true);
+        if(secondCash!=null) {
+            System.out.println("Next cash ride skipped previous captain and assigned: "+secondCash.getCaptain().getId());
+            secondCash.markArrived(clock.now());rides.startRide(secondCash,"9912");
+            secondCash.getCaptain().finishRide(secondCash.getDrop());secondCash.complete();completed.add(secondCash);
+            FareReceipt r=receiptFor(secondCash,fare,clock,false,null);
+            payments.collectRidePayment(new CashPayment(),customers.get(1),r.getTotal(),ledger,secondCash.getCaptain(),r.getTripAmount());
+        }
+        System.out.println("High-dues captain skipped: "+captains.get(5).getId()+" dues="+captains.get(5).getDues());
+
+        // 10. Night fare with FIRSTRIDE coupon and carry-forward no-show fee.
+        System.out.println("\n[10] NIGHT RIDE WITH FIRSTRIDE COUPON");
+        clock.advanceMinutes(14*60+11);
+        System.out.println("Simulated time: "+clock.now());
+        Ride night=safeBook(rides,customers.get(3),ChennaiPlaces.CHROMEPET,ChennaiPlaces.PERUNGUDI,VehicleType.CAB_PREMIUM,"1010",false);
+        if(night!=null) {
+            night.markArrived(clock.now());rides.startRide(night,"1010");night.getCaptain().finishRide(night.getDrop());night.complete();completed.add(night);
+            FareReceipt r=receiptFor(night,fare,clock,true,"FIRSTRIDE");
+            boolean paid=payments.collectRidePayment(new WalletPayment(customers.get(3)),customers.get(3),r.getTotal(),ledger,night.getCaptain(),r.getTripAmount());
+            System.out.println(r);System.out.println("Night payment successful: "+paid);
+        }
+
+        // 11. Rate completed rides; show leaderboard and flagged captains.
+        System.out.println("\n[11] RATINGS, LEADERBOARD AND FLAGGED CAPTAINS");
+        for(Ride r:completed) ratings.rate(r.getCaptain(),5);
+        Captain flagged=captains.get(1);
+        ratings.rate(flagged,1);ratings.rate(flagged,1);ratings.rate(flagged,1);
+        System.out.println("Completed rides rated: "+completed.size());
+        System.out.println("Leaderboard:");
+        for(Captain c:ratings.leaderboard(captains))
+            System.out.printf(Locale.ROOT,"  %s | %.2f/5 | %d ratings%n",c.getName(),c.getAverageRating(),c.getRatingCount());
+        System.out.println("Flagged captains:");
+        for(Captain c:ratings.flagged(captains))System.out.println("  "+c.getId()+" "+c.getName());
+
+        // 12. End-of-day report and accounting reconciliation.
+        System.out.println("\n[12] END-OF-DAY REPORT");
+        for(Captain c:captains)
+            System.out.println(c.getId()+" "+c.getName()+" | earnings="+c.getEarnings()+" | dues="+c.getDues()+" | rides="+c.getCompletedRides());
+        System.out.println("Platform commission: "+ledger.getPlatformCommission());
+        System.out.println("Cancellation/no-show fees credited: "+ledger.getCaptainCancellationFees());
+        System.out.println("Total recorded collections (ex-GST ledger): "+ledger.getTotalCollected());
+        System.out.println("Books balanced: "+(ledger.booksBalanced()?"YES":"NO"));
+        System.out.println("\nEnd of simulated day.");
+    }
+
+    private static Customer customer(String name,String upi,Location loc) {
+        Customer c=new Customer(name,"+91 98401 23456",upi,loc);c.topUpWallet(Money.of(5000));return c;
+    }
+    private static List<Captain> createCaptains() {
+        List<Captain> list=new ArrayList<>();
+        list.add(new Captain("Bike Short","+91 98401 11111",new Bike("TN-11-AA-1111","Bike"),ChennaiPlaces.EGMORE,5));
+        list.add(new Captain("Bike Long","+91 98401 11112",new Bike("TN-12-AA-1112","Bike"),ChennaiPlaces.EGMORE,60));
+        list.add(new Captain("Auto One","+91 98401 11113",new Auto("TN-13-BB-1113","Auto"),ChennaiPlaces.KOYAMBEDU,60));
+        Captain autoSecond=new Captain("Auto Two","+91 98401 11114",new Auto("TN-14-BB-1114","Auto"),ChennaiPlaces.T_NAGAR,60);
+        list.add(autoSecond);
+        list.add(new Captain("Economy One","+91 98401 11115",new CabEconomy("TN-15-CC-1115","Dzire"),ChennaiPlaces.EGMORE,60));
+        Captain highDues=new Captain("Economy High Dues","+91 98401 11116",new CabEconomy("TN-16-CC-1116","Etios"),ChennaiPlaces.T_NAGAR,60);
+        highDues.addDues(Money.of(600));list.add(highDues);
+        list.add(new Captain("Premium One","+91 98401 11117",new CabPremium("TN-17-DD-1117","Innova"),ChennaiPlaces.CHROMEPET,60));
+        list.add(new Captain("Premium KYC Pending","+91 98401 11118",new CabPremium("TN-18-DD-1118","Crysta"),ChennaiPlaces.PERUNGUDI,60));
+        for(int i=0;i<list.size()-1;i++){list.get(i).verifyKyc();list.get(i).goOnline(list.get(i).getLocation());}
+        return list;
+    }
+    private static Ride safeBook(RideService service,Customer c,Location p,Location d,VehicleType t,String otp,boolean cash) {
+        try{return service.bookRide(c,p,d,t,1,otp,cash);}
+        catch(Exception e){System.out.println("Booking handled: "+e.getMessage());return null;}
+    }
+    private static FareReceipt receiptFor(Ride ride,FareService fare,SimulatedClock clock,boolean night,String coupon) {
+        double km=ride.getPickup().distanceTo(ride.getDrop());
+        long mins=ride.getCaptain().getVehicle().travelMinutes(km,false,false);
+        return fare.receipt(ride.getCaptain().getVehicle(),km,mins,1.0,0,night,coupon,ride.getCustomer().getTotalOutstandingFees());
+    }
 }

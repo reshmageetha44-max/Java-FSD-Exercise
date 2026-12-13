@@ -1,10 +1,9 @@
 package com.ridehailing.model.user;
 import com.ridehailing.model.common.Location;
 public abstract class User {
- private final String id,name,phone; private Location location; private int ratingCount,ratingTotal;
- protected User(String id,String n,String p,Location l){if(n==null||n.isBlank()||p==null||!p.matches("\\+91 \\d{5} \\d{5}"))throw new IllegalArgumentException("Enter name and phone as +91 98401 23456");this.id=id;name=n;phone=p;location=l;}
- public abstract String getRole(); public String id(){return id;} public String name(){return name;} public Location location(){return location;} protected final void moveTo(Location l){location=l;}
- public void receiveRating(int stars){if(stars<1||stars>5)throw new IllegalArgumentException("Rating must be 1-5");ratingCount++;ratingTotal+=stars;}
- public double getAverageRating(){return ratingCount==0?5.0:(double)ratingTotal/ratingCount;} public int ratingCount(){return ratingCount;}
+ private final String id,name,phone; private Location location; private int ratingCount; private int ratingTotal;
+ protected User(String id,String name,String phone,Location loc){if(name==null||name.isBlank()||phone==null||!phone.matches("\\+91 \\d{5} \\d{5}"))throw new IllegalArgumentException("Valid name and phone (+91 98401 23456) required");this.id=id;this.name=name;this.phone=phone;this.location=loc;}
+ public abstract String getRole(); public String getId(){return id;} public String getName(){return name;} public Location getLocation(){return location;} protected final void moveTo(Location l){location=l;}
+ public void receiveRating(int s){if(s<1||s>5)throw new IllegalArgumentException("Rating must be 1..5");ratingCount++;ratingTotal+=s;} public double getAverageRating(){return ratingCount==0?0:(double)ratingTotal/ratingCount;} public int getRatingCount(){return ratingCount;}
  public final boolean equals(Object o){return o instanceof User u&&id.equals(u.id);} public final int hashCode(){return id.hashCode();}
 }
