@@ -1,158 +1,181 @@
-# Approval Workflow API — httponly-cookie-csrf
+# Approval Workflow – Backend
 
-Spring Boot 3.5.7 · Java 21 · MongoDB · Spring Security · JJWT 0.12.6 · springdoc OpenAPI.
+A secure REST API for managing approval requests, users, and approval processes, developed using Spring Boot, Java, MongoDB, and Spring Security.
 
-**Authentication:** `POST /api/auth/login` puts the JWT in an **HttpOnly cookie** named `accessToken`.
-JavaScript cannot read it and the browser sends it automatically. Because cookies are sent automatically,
-**CSRF protection is on**: the server issues a readable `XSRF-TOKEN` cookie, and every
-POST / PUT / PATCH / DELETE must send the same value in the `X-XSRF-TOKEN` header.
+## Live Deployment
 
-MongoDB uses **only two collections**: `users` and `requests`. SLA, decision, user snapshots and history are embedded inside each request document.
+| Component | URL |
+|---|---|
+| Frontend Application | https://approval-workflow-frontend-nine.vercel.app/login |
+| Backend API | https://approval-workflow-backend-tq9b.onrender.com |
+| Swagger API Documentation | https://approval-workflow-backend-tq9b.onrender.com/swagger-ui/index.html |
+| GitHub Repository | https://github.com/reshmageetha44-max/Java-FSD-Exercise |
 
-## Run
+## Technologies Used
 
-Requires JDK 21+, Maven 3.9+, and Docker (or a local MongoDB on port 27017).
+- Java 21
+- Spring Boot 3.5.7
+- Spring Security
+- Spring Data MongoDB
+- MongoDB Atlas
+- JWT Authentication
+- HttpOnly Cookies
+- CSRF Protection
+- JJWT 0.12.6
+- Springdoc OpenAPI
+- Maven
+- Docker
 
-```bash
-docker compose up -d                       # skip if MongoDB is already running
+## Features
 
-# import the sample data once into an empty approval_flow_db
-mongoimport --uri="mongodb://localhost:27017/approval_flow_db" --collection=users    --jsonArray --file=sample-data/users.json
-mongoimport --uri="mongodb://localhost:27017/approval_flow_db" --collection=requests --jsonArray --file=sample-data/requests.json
+- User registration and login
+- Secure JWT authentication using HttpOnly cookies
+- CSRF protection
+- Role-based access control
+- User and administrator management
+- Create and manage approval requests
+- Submit approval requests
+- Approve and reject requests
+- Assign requests to reviewers
+- Escalate requests based on SLA
+- Close and archive requests
+- Request status tracking
+- Global exception handling
 
-mvn spring-boot:run
-```
+## Authentication and Security
 
-- API: `http://localhost:8080`
-- Swagger UI: `http://localhost:8080/swagger-ui/index.html`
-- OpenAPI JSON: `http://localhost:8080/v3/api-docs`
+- JWT is stored in an HttpOnly cookie named `accessToken`.
+- JavaScript cannot directly access the authentication cookie.
+- CSRF protection uses the `XSRF-TOKEN` cookie.
+- State-changing requests must send the `X-XSRF-TOKEN` header.
+- Role-based authorization protects restricted endpoints.
 
-`COOKIE_SECURE=false` (the default) is for local `http://localhost` only. Set `COOKIE_SECURE=true` behind HTTPS.
-For real deployments set a strong secret: `export JWT_SECRET="$(openssl rand -base64 48)"`.
+## Database
 
-## Run in VS Code on Windows (PowerShell)
+**Database:** MongoDB Atlas
 
-1. Extract `approval-workflow-vscode.zip`.
-2. Open the extracted `approval-workflow-httponly-cookie-csrf` folder in VS Code (`File → Open Folder`). Open a terminal with `Terminal → New Terminal`.
-3. Confirm Java 21+ and Maven 3.9+ are available:
+**Database Name:** `approval_flow_db`
 
-```powershell
-java -version
-mvn -version
-```
+The application uses only two MongoDB collections:
 
-4. Choose **one** MongoDB option:
+- `users`
+- `requests`
 
-**Option A — local MongoDB with Docker:**
+SLA information, decisions, user snapshots, and request history are embedded within request documents.
 
-```powershell
-docker compose up -d
-```
+## API Endpoints
 
-**Option B — MongoDB Atlas:** set the connection string for this terminal session (replace the placeholders; do not commit your real password):
-
-```powershell
-$env:MONGODB_URI = "mongodb+srv://<USERNAME>:<PASSWORD>@<YOUR-CLUSTER>/approval_flow_db?retryWrites=true&w=majority"
-```
-
-The Atlas database user must have read/write access, and your current IP must be allowed in Atlas Network Access. The application uses the `approval_flow_db` database and creates the `users` and `requests` collections when data is saved.
-
-5. (Optional) Import the supplied sample records once into an empty database. If MongoDB Database Tools (`mongoimport`) is installed, run these commands for local MongoDB:
-
-```powershell
-mongoimport --uri="mongodb://localhost:27017/approval_flow_db" --collection=users --jsonArray --file=sample-data/users.json
-mongoimport --uri="mongodb://localhost:27017/approval_flow_db" --collection=requests --jsonArray --file=sample-data/requests.json
-```
-
-For Atlas, use `$env:MONGODB_URI` in place of the local URI in each command. If you use MongoDB Compass instead, connect to the same database and import `users.json` into `users` and `requests.json` into `requests`. Import only once into an empty database to avoid duplicate records.
-
-6. Start the API:
-
-```powershell
-mvn spring-boot:run
-```
-
-7. Open `http://localhost:8080/swagger-ui/index.html` to test the API. Stop the server with `Ctrl+C` in the VS Code terminal.
-
-If you use the local database, you do not need to set `MONGODB_URI`. The default is `mongodb://localhost:27017/approval_flow_db`.
-
-## Sample logins
-
-Every seeded user in `sample-data/users.json` has the password **`Password@123`**.
-
-| Email | Role | Active |
+| Method | Endpoint | Description |
 |---|---|---|
-| admin@approvalflow.test | ADMIN | yes |
-| ravi.reviewer@approvalflow.test | REVIEWER | yes |
-| meena.reviewer@approvalflow.test | REVIEWER | yes |
-| asha@approvalflow.test | USER | yes |
-| karthik@approvalflow.test | USER | yes |
-| divya@approvalflow.test | USER | yes |
-| suresh@approvalflow.test | USER | **no** (login returns 401) |
+| GET | `/api/auth/csrf` | Generate CSRF token |
+| POST | `/api/auth/register` | Register user |
+| POST | `/api/auth/login` | User login |
+| POST | `/api/auth/logout` | User logout |
+| GET | `/api/users/me` | Get current user |
+| GET | `/api/users` | Get all users (ADMIN) |
+| GET | `/api/users/{id}` | Get user by ID |
+| PUT | `/api/users/{id}` | Update user |
+| PATCH | `/api/users/{id}/active` | Activate/deactivate user |
+| POST | `/api/requests` | Create approval request |
+| GET | `/api/requests` | Get approval requests |
+| GET | `/api/requests/{id}` | Get request details |
+| PUT | `/api/requests/{id}` | Update draft request |
+| POST | `/api/requests/{id}/submit` | Submit request |
+| PATCH | `/api/requests/{id}/assign/{reviewerId}` | Assign reviewer |
+| POST | `/api/requests/{id}/approve` | Approve request |
+| POST | `/api/requests/{id}/reject` | Reject request |
+| POST | `/api/requests/{id}/escalate` | Escalate request |
+| POST | `/api/requests/{id}/close` | Close request |
+| POST | `/api/requests/{id}/archive` | Archive request |
+| DELETE | `/api/requests/{id}` | Soft-delete draft |
 
-## Swagger UI
-Swagger is configured with `springdoc.swagger-ui.csrf.enabled=true`, so it reads the `XSRF-TOKEN` cookie and sends
-`X-XSRF-TOKEN` for you. Open Swagger UI, run `POST /api/auth/login`, then call any endpoint. No Authorize step is needed.
+## Run Locally
 
-## Quick test (curl)
+### Prerequisites
+
+- JDK 21 or later
+- Maven 3.9 or later
+- MongoDB or MongoDB Atlas
+- Docker (optional)
+
+### 1. Clone the Repository
 
 ```bash
-# 1. get a CSRF token (sets the XSRF-TOKEN cookie in cookies.txt)
-curl -s -c cookies.txt localhost:8080/api/auth/csrf
-XSRF=$(grep XSRF-TOKEN cookies.txt | awk '{print $7}')
-
-# 2. login: the JWT arrives as the HttpOnly accessToken cookie
-curl -s -b cookies.txt -c cookies.txt -X POST localhost:8080/api/auth/login \
-  -H 'Content-Type: application/json' -H "X-XSRF-TOKEN: $XSRF" \
-  -d '{"email":"asha@approvalflow.test","password":"Password@123"}'
-
-# 3. GET needs only the cookie; POST/PUT/PATCH/DELETE also need the header
-curl -s -b cookies.txt localhost:8080/api/requests
-curl -s -b cookies.txt -X POST localhost:8080/api/requests \
-  -H 'Content-Type: application/json' -H "X-XSRF-TOKEN: $XSRF" \
-  -d '{"title":"New laptop","description":"Laptop for new joiner","category":"IT","priority":"HIGH"}'
-
-# 4. logout clears the cookie
-curl -s -b cookies.txt -c cookies.txt -X POST localhost:8080/api/auth/logout -H "X-XSRF-TOKEN: $XSRF"
+git clone https://github.com/reshmageetha44-max/Java-FSD-Exercise.git
 ```
 
-## Endpoints
+### 2. Navigate to Backend Folder
 
-| Method | Endpoint | Who | Purpose |
-|---|---|---|---|
-| GET | `/api/auth/csrf` | public | Issue CSRF token + XSRF-TOKEN cookie |
-| POST | `/api/auth/register` | public (CSRF header) | Register a USER |
-| POST | `/api/auth/login` | public (CSRF header) | Login, sets HttpOnly cookie |
-| POST | `/api/auth/logout` | logged in (CSRF header) | Clears the cookie |
-| GET | `/api/users/me` | any logged-in user | Own profile |
-| GET | `/api/users` | ADMIN | Paginated users |
-| GET | `/api/users/{id}` | ADMIN | One user |
-| PUT | `/api/users/{id}` | ADMIN | Update name/email |
-| PATCH | `/api/users/{id}/active` | ADMIN | Activate/deactivate |
-| POST | `/api/requests` | any | Create DRAFT request |
-| GET | `/api/requests` | any (USER sees own only) | Filter + paginate |
-| GET | `/api/requests/by-user/{userId}` | own id, or REVIEWER/ADMIN | Requests by creator |
-| GET | `/api/requests/{id}` | creator, REVIEWER, ADMIN | Get one |
-| PUT | `/api/requests/{id}` | creator | Update DRAFT |
-| POST | `/api/requests/{id}/submit` | creator | DRAFT → PENDING |
-| PATCH | `/api/requests/{id}/assign/{reviewerId}` | ADMIN | Assign reviewer |
-| POST | `/api/requests/{id}/approve` | REVIEWER/ADMIN | PENDING/ESCALATED → APPROVED |
-| POST | `/api/requests/{id}/reject` | REVIEWER/ADMIN | PENDING/ESCALATED → REJECTED |
-| POST | `/api/requests/{id}/escalate` | REVIEWER/ADMIN | PENDING → ESCALATED after SLA due date |
-| POST | `/api/requests/{id}/close` | ADMIN | APPROVED/REJECTED → CLOSED |
-| POST | `/api/requests/{id}/archive` | ADMIN | Archive CLOSED |
-| DELETE | `/api/requests/{id}` | creator or ADMIN | Soft-delete DRAFT |
+```bash
+cd Java-FSD-Exercise/approval-workflow-httponly-cookie-csrf
+```
 
-## HTTP status codes
-`400` validation / invalid state · `401` missing or expired cookie, or wrong login · `403` wrong role, not the owner, **or missing/wrong `X-XSRF-TOKEN`** · `404` not found · `409` duplicate unique value.
+### 3. Configure Environment Variables
 
-## Design notes
-- `User` → `users`, `ApprovalRequest` → `requests`. Enums are stored as their names; `Instant` maps to BSON Date.
-- `createdBy.userId`, `assignedReviewer.userId` and actor ids are stored as ObjectId (same as the sample data) via `@Field(targetType = FieldType.OBJECT_ID)`.
-- `passwordHash` never appears in a response DTO, and the JWT never appears in a response body.
-- The CSRF token is not the JWT. It is readable on purpose; the `accessToken` cookie stays HttpOnly.
-- Logout clears the browser cookie. A copied JWT stays valid until it expires (no revocation list).
-- List filtering/pagination is done in memory for readability; use `MongoTemplate` queries for large data.
+For MongoDB Atlas, configure:
 
-## Layers
-`controller` → `service` → `repository` → MongoDB. `dto` = API contracts, `mapper` = model → DTO, `security` = principal/JWT/cookie filter/CSRF/config, `exception` = global error mapping, `model` = the two documents and their embedded types.
+```powershell
+$env:MONGODB_URI="YOUR_MONGODB_CONNECTION_STRING"
+```
+
+Configure a strong JWT secret using the environment variable expected by the application.
+
+Never commit database passwords or JWT secrets to GitHub.
+
+### 4. Run the Application
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+The backend runs locally at:
+
+`http://localhost:8080`
+
+### 5. Access Swagger UI
+
+`http://localhost:8080/swagger-ui/index.html`
+
+OpenAPI documentation:
+
+`http://localhost:8080/v3/api-docs`
+
+## Deployment Details
+
+| Configuration | Details |
+|---|---|
+| Hosting Platform | Render |
+| Deployment Type | Docker |
+| Java Version | 21 |
+| Spring Boot Version | 3.5.7 |
+| Database | MongoDB Atlas |
+| Git Branch | main |
+| Root Directory | `approval-workflow-httponly-cookie-csrf` |
+
+The backend is deployed on Render and connected to MongoDB Atlas through environment variables.
+
+## Frontend Integration
+
+The React frontend is hosted on Vercel and communicates with this Spring Boot backend through REST APIs.
+
+**Frontend:** https://approval-workflow-frontend-nine.vercel.app/login
+
+**Backend:** https://approval-workflow-backend-tq9b.onrender.com
+
+## Project Architecture
+
+The backend follows a layered architecture:
+
+`Controller → Service → Repository → MongoDB`
+
+- **Controller:** Handles HTTP requests and responses.
+- **Service:** Contains business logic.
+- **Repository:** Handles database operations.
+- **Model:** Defines database documents.
+- **DTO:** Defines API request and response structures.
+- **Security:** Handles authentication, authorization, cookies, and CSRF protection.
+- **Exception:** Handles application errors.
+
+## Author
+
+Developed as part of the Java Full Stack Development project.
