@@ -1,99 +1,139 @@
-# Approval Workflow React Frontend
+# Approval Workflow – Frontend
 
-React 19 + Vite frontend for the Stage 5 Approval Workflow API, based on the uploaded Stage 9 guide.
+A responsive web application for managing approval requests, user activities, and approval workflows. Developed using React and Vite, integrated with a Spring Boot REST API.
+
+## Live Deployment
+
+| Component | URL |
+|---|---|
+| Frontend Application | https://approval-workflow-frontend-nine.vercel.app/login |
+| Backend API | https://approval-workflow-backend-tq9b.onrender.com |
+| Swagger API Documentation | https://approval-workflow-backend-tq9b.onrender.com/swagger-ui/index.html |
+| GitHub Repository | https://github.com/reshmageetha44-max/Java-FSD-Exercise |
+
+## Technologies Used
+
+- React.js
+- JavaScript
+- Vite
+- HTML5
+- CSS3
+- REST API Integration
+- JWT Authentication
+- HttpOnly Cookies
+- CSRF Protection
+- React Router
 
 ## Features
 
-- Login and registration
-- HttpOnly-cookie authentication (the access token is never stored in localStorage)
-- CSRF cookie flow
-- Role-based navigation and action permissions for USER, REVIEWER and ADMIN
-- Dashboard, request list, filtering, URL-persisted pagination
-- Create/edit/submit requests
-- Request detail with approve, reject, escalate, assign, close and archive actions
-- Admin user management (edit and activate/deactivate)
-- Responsive layout, status badges, loading/error states and toast messages
+- User login and authentication
+- Role-based dashboard
+- User profile management
+- Submit approval requests
+- View approval requests
+- Track request status
+- Approve and reject requests
+- Reviewer assignment
+- Request escalation
+- Request management
+- Admin user management
+- Integration with Spring Boot backend
 
-## Requirements
+## Application Overview
 
-- Node.js 20.19+ or 22.12+ (Node.js 24 LTS is also suitable)
-- npm
-- A running/deployed Stage 5 Spring Boot Approval Workflow API
+The frontend provides an interactive interface for users, reviewers, and administrators to manage the approval workflow.
 
-## 1. Configure the backend URL
+- **USER:** Create, submit, and track approval requests.
+- **REVIEWER:** Review assigned requests and approve or reject them.
+- **ADMIN:** Manage users and oversee approval requests.
 
-Open `.env` in this project. The default is the Render API URL used in the guide:
+Access to features depends on the user's assigned role and backend authorization.
 
-```env
-API_TARGET=https://approval-workflow-app.onrender.com
-```
-
-If your own backend runs locally on port 8080, change it to:
-
-```env
-API_TARGET=http://localhost:8080
-```
-
-If you deployed your own backend, replace it with your own Render/service URL. Keep the URL as the API origin only; do not append `/api`.
-
-## 2. Install and run (Windows PowerShell)
-
-Open PowerShell in this project folder:
-
-```powershell
-cd path\to\approval-workflow-react
-node -v
-npm.cmd install
-npm.cmd run dev
-```
-
-Open the local URL printed by Vite (normally `http://localhost:5173`).
-
-If PowerShell blocks `npm.ps1`, use `npm.cmd` exactly as shown above.
-
-## 3. Create a production build
-
-```powershell
-npm.cmd run build
-npm.cmd run preview
-```
-
-The production files are generated in `dist/`.
-
-## Important backend notes
-
-- The backend must expose the API paths documented by the Stage 5 guide under `/api`.
-- The frontend expects the Stage 5 response envelope and field names.
-- Authentication uses an HttpOnly cookie and the XSRF token cookie. Do not replace this with localStorage token storage.
-- The Vite proxy forwards `/api` to `API_TARGET`, and rewrites cookie domains for local development.
-- If the API is sleeping on a free hosting tier, its first request may take a while.
-- If you use a different backend implementation or changed endpoint/DTO names, update `src/api/endpoints.js` and the relevant page components to match that backend.
-
-## Main structure
+## Project Structure
 
 ```text
-approval-workflow-react/
-├── .env
+ApprovalWorkflowFrontend/
+│
+├── public/
+├── src/
+│   ├── components/
+│   ├── pages/
+│   │   ├── admin/
+│   │   ├── RequestFormPage.jsx
+│   │   └── RequestListPage.jsx
+│   ├── utils/
+│   ├── styles.css
+│   └── ...
+│
 ├── .gitignore
 ├── index.html
 ├── package.json
+├── package-lock.json
 ├── vite.config.js
-└── src/
-    ├── api/
-    ├── auth/
-    ├── components/
-    ├── hooks/
-    ├── pages/
-    │   └── admin/
-    ├── utils/
-    ├── App.jsx
-    ├── main.jsx
-    └── styles.css
+└── README.md
 ```
 
-## Troubleshooting
+## Run Locally
 
-- **Cannot reach server:** verify `API_TARGET`, confirm the backend is running, then restart Vite after changing `.env`.
-- **401 on protected pages:** sign in again; the session cookie may have expired.
-- **403 on POST/PATCH/DELETE:** refresh the app so it can fetch a fresh CSRF cookie; confirm the backend CSRF configuration matches the guide.
-- **CORS/cookie problems:** use the included Vite proxy and access the frontend through `http://localhost:5173`, not by opening `index.html` directly.
+### Prerequisites
+
+- Node.js 20 or later
+- npm
+- VS Code
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/reshmageetha44-max/Java-FSD-Exercise.git
+```
+
+### 2. Navigate to Frontend Folder
+
+```bash
+cd Java-FSD-Exercise/ApprovalWorkflowFrontend
+```
+
+### 3. Install Dependencies
+
+```bash
+npm install
+```
+
+### 4. Configure Backend API URL
+
+Configure the frontend API base URL using the environment variable expected by the application.
+
+Deployed backend URL:
+
+```text
+https://approval-workflow-backend-tq9b.onrender.com
+```
+
+### 5. Start Development Server
+
+```bash
+npm run dev
+```
+
+The frontend runs locally at:
+
+```text
+http://localhost:5173
+```
+
+### 6. Build for Production
+
+```bash
+npm run build
+```
+
+The production-ready files are generated inside the `dist` folder.
+
+## Backend Integration
+
+The frontend communicates with the Spring Boot backend through REST APIs.
+
+**Backend API:**  
+https://approval-workflow-backend-tq9b.onrender.com
+
+Authentication and security features
